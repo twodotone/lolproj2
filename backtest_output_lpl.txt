@@ -1,0 +1,26 @@
+Loading ML Artifacts...
+Loading 2025 Historical Data...
+Total LPL team-rows found: 1610
+Computing Chronological ELO...
+Computing Rolling Features...
+Aligning Matchups...
+Running Inferences...
+
+=============================================
+   BACKTEST RESULTS: 2025 LPL
+=============================================
+Total Matches:    805
+Overall Accuracy: 61.99%
+Brier Score:      0.2281
+
+--- Calibration Breakdown ---
+How often do our N% favorites actually win?
+Prob Range      | N Matches  | Predicted Win %   | Actual Win %
+-----------------------------------------------------------------
+50% - 55%   | 207        | 52.4%           | 51.7%
+55% - 60%   | 184        | 57.4%           | 56.0%
+60% - 65%   | 144        | 62.3%           | 63.9%
+65% - 70%   | 123        | 67.4%           | 74.8%
+70% - 75%   | 79         | 72.4%           | 70.9%
+75% - 80%   | 42         | 77.3%           | 66.7%
+80% - 100%   | 26         | 83.2%           | 84.6%
