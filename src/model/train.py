@@ -18,7 +18,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.metrics import brier_score_loss, log_loss, accuracy_score
 
-from src.data_pipeline.data_loader import get_data
+from src.data_pipeline.data_loader import get_data, load_processed_matchups
 from src.features.elo import compute_all_elo
 from src.features.stats import build_rolling_features, build_matchup_dataset, ROLLING_METRICS
 
@@ -28,12 +28,20 @@ ARTIFACTS_DIR = os.path.join(ROOT, "model_artifacts")
 
 
 def prepare_data():
-    print("Loading raw game data...")
+    print("Looking for pre-computed matchups from offline pipeline...")
+    matchups = load_processed_matchups()
+    if not matchups.empty:
+        print("Found processed matchups.parquet! Bypassing manual ETL.")
+        return matchups
+        
+    print("Pre-calculated pipeline not found. Loading raw game data...")
     df = get_data()
+    # Team DF is used for stats rolling
     team_df = df[(df["position"] == "team") & (df["result"].notna())].copy()
     
     print("Computing ELO history (pre-match logic)...")
-    elo_dict, elo_history = compute_all_elo(team_df, by_league=True)
+    # Pass the FULL df (players + teams) so ELO can build rosters
+    elo_dict, elo_history = compute_all_elo(df, by_league=True)
     
     print("Computing rolling statistical features...")
     features_df = build_rolling_features(team_df, elo_df=elo_history, window=10)
@@ -163,7 +171,7 @@ def train_pipeline():
     print(f"\nTotal matchups parsed: {len(matchups)}")
     
     # 1. Base Model (Pre-Match)
-    base_feature_cols = ["elo_diff"] + [f"diff_rolling_{m}" for m in ROLLING_METRICS] + ["diff_rolling_winrate", "diff_rolling_conversion_ratio"]
+    base_feature_cols = ["elo_diff"] + [f"diff_rolling_{m}" for m in ROLLING_METRICS] + ["diff_rolling_conversion_ratio", "diff_rolling_unique_champions"]
     train_and_save_model(matchups, base_feature_cols, "best")
     
     # 2. Draft Model (Live Draft)

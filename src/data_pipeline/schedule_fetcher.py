@@ -348,67 +348,37 @@ def normalize_team_name(api_name: str, oe_teams: list[str] | None = None) -> str
     return api_name
 
 
+import difflib
+
 def _fuzzy_match(api_name: str, oe_teams: list[str]) -> str | None:
     """Try to fuzzy-match an API team name to an Oracle's Elixir team name.
 
     Returns the best match or None.
     """
     api_lower = api_name.lower().strip()
-    api_words = set(api_lower.replace("-", " ").split())
-
-    # Remove common noise words that don't help matching
-    noise = {"esports", "gaming", "team", "esport", "e-sports"}
-    api_words_clean = api_words - noise
-
-    best_match = None
-    best_score = 0.0
-
+    
+    # Check for direct substring matches first (fast & accurate for subset naming)
+    # E.g., "FEARX" in "BNK FEARX"
     for oe_name in oe_teams:
         oe_lower = oe_name.lower().strip()
-
-        # 4a: Case-insensitive exact match
         if api_lower == oe_lower:
             return oe_name
+        
+        # Require at least 4 chars to prevent matching generic short words
+        if len(api_lower) >= 4 and api_lower in oe_lower:
+            return oe_name
+        if len(oe_lower) >= 4 and oe_lower in api_lower:
+            return oe_name
 
-        # 4b: Substring containment (both directions)
-        # "FEARX" in "BNK FEARX" or "BNK FEARX" in "FEARX Youth"
-        if len(api_lower) >= 3 and api_lower in oe_lower:
-            # Prefer longer substring matches
-            score = len(api_lower) / len(oe_lower)
-            if score > best_score:
-                best_score = score
-                best_match = oe_name
-                if score > 0.8:  # very good match, stop early
-                    return oe_name
-            continue
-
-        if len(oe_lower) >= 3 and oe_lower in api_lower:
-            score = len(oe_lower) / len(api_lower)
-            if score > best_score:
-                best_score = score
-                best_match = oe_name
-            continue
-
-        # 4c: Word overlap scoring (Jaccard-like)
-        oe_words = set(oe_lower.replace("-", " ").split())
-        oe_words_clean = oe_words - noise
-        if not api_words_clean or not oe_words_clean:
-            continue
-
-        overlap = api_words_clean & oe_words_clean
-        if overlap:
-            # Score = overlap / union, weighted by overlap size
-            union = api_words_clean | oe_words_clean
-            score = len(overlap) / len(union)
-            # Bonus for matching the "core" word (longest word in name)
-            longest_api = max(api_words_clean, key=len) if api_words_clean else ""
-            if longest_api in oe_words_clean:
-                score += 0.3
-            if score > best_score:
-                best_score = score
-                best_match = oe_name
-
-    # Only return if confidence is reasonable (>40% overlap)
-    if best_score >= 0.4:
-        return best_match
+    # If simple containment fails, use difflib to find the closest Levenshtein match
+    # We use a relatively high cutoff to prevent hallucinating completely different teams.
+    matches = difflib.get_close_matches(api_lower, [t.lower().strip() for t in oe_teams], n=1, cutoff=0.6)
+    
+    if matches:
+        best_match_lower = matches[0]
+        # Map the lowercase match back to the original cased OE name
+        for oe_name in oe_teams:
+            if oe_name.lower().strip() == best_match_lower:
+                return oe_name
+                
     return None

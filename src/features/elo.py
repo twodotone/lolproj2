@@ -15,7 +15,7 @@ import numpy as np
 # Constants
 # ---------------------------------------------------------------------------
 STARTING_ELO = 1500
-BASE_K = 32
+BASE_K = 16
 
 # ---------------------------------------------------------------------------
 # Core ELO math
@@ -47,94 +47,129 @@ def _margin_multiplier(winner_gold: float, loser_gold: float,
 # ---------------------------------------------------------------------------
 def compute_elo(games_df: pd.DataFrame) -> tuple[dict[str, float], list[dict]]:
     """
-    Walk through games chronologically and compute ELO updates.
+    Walk through games chronologically and compute ELO updates for PLAYERS.
+    A team's pre_match_elo is the average of its 5 starting players.
+    Applies a soft reset between calendar years.
 
     Parameters
     ----------
     games_df : DataFrame
-        Team-level rows (position == 'team') with columns:
-        gameid, date, teamname, side, result, totalgold, gamelength
+        Includes ALL rows (players and teams) with columns:
+        gameid, date, teamname, playername, position, side, result, totalgold, gamelength
 
     Returns
     -------
-    elo_dict : {team_name: current_elo}
+    elo_dict : {player_name: current_elo}
     elo_history : list of dicts with team, pre_match_elo, post_match_elo, date, gameid for ML
     """
+    # Track individual player ELOs
     elos: dict[str, float] = {}
     history: list[dict] = []
-
-    # Pair up games: group by gameid
-    grouped = games_df.sort_values("date").groupby("gameid")
+    
+    # We need player rows to get Rosters, and team rows to get gold totals and results
+    # Sort chronologically
+    df_sorted = games_df.sort_values("date")
+    grouped = df_sorted.groupby("gameid")
+    
+    current_year = None
 
     for gameid, group in grouped:
-        if len(group) != 2:
-            continue  # skip malformed
+        # A full game should have 12 rows (10 players, 2 teams)
+        team_rows = group[group["position"] == "team"]
+        player_rows = group[group["position"] != "team"]
+        
+        if len(team_rows) != 2 or len(player_rows) != 10:
+            continue  # Skip malformed data
+            
+        date = group["date"].iloc[0]
+        game_year = date.year
+        
+        # Soft Reset Logic
+        if current_year is None:
+            current_year = game_year
+        elif game_year > current_year:
+            # New year! Pull everyone 35% toward the 1500 mean
+            for p in elos:
+                elos[p] = (elos[p] * 0.65) + (STARTING_ELO * 0.35)
+            current_year = game_year
 
-        rows = group.sort_values("side")  # Blue first, Red second
-        blue_row = rows.iloc[0]
-        red_row = rows.iloc[1]
+        # Separate Team Rows
+        team_rows = team_rows.sort_values("side")  # Blue first, Red second
+        blue_team_row = team_rows.iloc[0]
+        red_team_row = team_rows.iloc[1]
 
-        blue_team = blue_row["teamname"]
-        red_team = red_row["teamname"]
-
-        # Initialize if new
-        if blue_team not in elos:
-            elos[blue_team] = STARTING_ELO
-        if red_team not in elos:
-            elos[red_team] = STARTING_ELO
-
-        # PRE-MATCH ELO (The only fair feature for Machine Learning!)
-        elo_blue_pre = elos[blue_team]
-        elo_red_pre = elos[red_team]
+        blue_team_name = blue_team_row["teamname"]
+        red_team_name = red_team_row["teamname"]
+        
+        # Separate Player Rows
+        blue_players = player_rows[player_rows["side"] == "Blue"]["playername"].tolist()
+        red_players = player_rows[player_rows["side"] == "Red"]["playername"].tolist()
+        
+        # Initialize new players
+        for p in blue_players + red_players:
+            if p not in elos:
+                elos[p] = STARTING_ELO
+                
+        # Calculate Team ELO as average of 5 players
+        blue_pre_elos = [elos[p] for p in blue_players]
+        red_pre_elos = [elos[p] for p in red_players]
+        
+        team_elo_blue_pre = sum(blue_pre_elos) / 5.0 if blue_pre_elos else STARTING_ELO
+        team_elo_red_pre = sum(red_pre_elos) / 5.0 if red_pre_elos else STARTING_ELO
 
         # Expected
-        exp_blue = expected_win_prob(elo_blue_pre, elo_red_pre)
+        exp_blue = expected_win_prob(team_elo_blue_pre, team_elo_red_pre)
         exp_red = 1 - exp_blue
 
         # Actual
-        blue_won = blue_row["result"] == 1
+        blue_won = blue_team_row["result"] == 1
         actual_blue = 1.0 if blue_won else 0.0
         actual_red = 1.0 - actual_blue
 
-        # Margin-of-victory K multiplier
+        # Margin-of-victory K multiplier (using Team gold)
         if blue_won:
-            mov = _margin_multiplier(blue_row.get("totalgold", 0),
-                                     red_row.get("totalgold", 0),
-                                     blue_row.get("gamelength", 1800))
+            mov = _margin_multiplier(blue_team_row.get("totalgold", 0),
+                                     red_team_row.get("totalgold", 0),
+                                     blue_team_row.get("gamelength", 1800))
         else:
-            mov = _margin_multiplier(red_row.get("totalgold", 0),
-                                     blue_row.get("totalgold", 0),
-                                     red_row.get("gamelength", 1800))
+            mov = _margin_multiplier(red_team_row.get("totalgold", 0),
+                                     blue_team_row.get("totalgold", 0),
+                                     red_team_row.get("gamelength", 1800))
 
-        k = BASE_K * mov
+        # We increase K slightly since it distributes to 5 players instead of 1 org
+        k = BASE_K * mov * 1.25
 
-        # Update
-        elo_blue_post = elo_blue_pre + k * (actual_blue - exp_blue)
-        elo_red_post = elo_red_pre + k * (actual_red - exp_red)
+        # Update Players independently based on TEAM expectations vs results
+        blue_elo_diff = k * (actual_blue - exp_blue)
+        red_elo_diff = k * (actual_red - exp_red)
         
-        elos[blue_team] = elo_blue_post
-        elos[red_team] = elo_red_post
+        for p in blue_players:
+            elos[p] += blue_elo_diff
+            
+        for p in red_players:
+            elos[p] += red_elo_diff
 
-        # Record history with EXPLICIT pre-match rating
-        date = blue_row["date"]
-        
+        team_elo_blue_post = team_elo_blue_pre + blue_elo_diff
+        team_elo_red_post = team_elo_red_pre + red_elo_diff
+
+        # Record TEAM history with EXPLICIT pre-match rating
         history.append({
             "gameid": gameid,
             "date": date,
-            "team": blue_team, 
-            "opponent": red_team,
-            "pre_match_elo": round(elo_blue_pre, 1),
-            "post_match_elo": round(elo_blue_post, 1),
-            "opponent_pre_match_elo": round(elo_red_pre, 1)
+            "team": blue_team_name, 
+            "opponent": red_team_name,
+            "pre_match_elo": round(team_elo_blue_pre, 1),
+            "post_match_elo": round(team_elo_blue_post, 1),
+            "opponent_pre_match_elo": round(team_elo_red_pre, 1)
         })
         history.append({
             "gameid": gameid,
             "date": date,
-            "team": red_team, 
-            "opponent": blue_team,
-            "pre_match_elo": round(elo_red_pre, 1),
-            "post_match_elo": round(elo_red_post, 1),
-            "opponent_pre_match_elo": round(elo_blue_pre, 1)
+            "team": red_team_name, 
+            "opponent": blue_team_name,
+            "pre_match_elo": round(team_elo_red_pre, 1),
+            "post_match_elo": round(team_elo_red_post, 1),
+            "opponent_pre_match_elo": round(team_elo_blue_pre, 1)
         })
 
     return elos, history

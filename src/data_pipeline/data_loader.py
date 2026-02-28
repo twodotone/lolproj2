@@ -12,40 +12,87 @@ import numpy as np
 # Path helpers
 # ---------------------------------------------------------------------------
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CSV_PATH = os.path.join(ROOT, "Data", "csv",
-                        "2026_LoL_esports_match_data_from_OraclesElixir.csv")
+CSV_PATHS = [
+    os.path.join(ROOT, "Data", "csv", "2024_LoL_esports_match_data_from_OraclesElixir.csv"),
+    os.path.join(ROOT, "Data", "csv", "2025_LoL_esports_match_data_from_OraclesElixir.csv"),
+    os.path.join(ROOT, "Data", "csv", "2026_LoL_esports_match_data_from_OraclesElixir.csv")
+]
 
 
 # ---------------------------------------------------------------------------
 # Raw loading (cached on file mtime so daily updates auto-refresh)
 # ---------------------------------------------------------------------------
 def _csv_mtime() -> float:
-    """Return the modification time of the CSV for cache-busting."""
-    try:
-        return os.path.getmtime(CSV_PATH)
-    except OSError:
-        return 0.0
+    """Return the max modification time of the CSVs for cache-busting."""
+    max_mtime = 0.0
+    for path in CSV_PATHS:
+        try:
+            mtime = os.path.getmtime(path)
+            if mtime > max_mtime:
+                max_mtime = mtime
+        except OSError:
+            pass
+    return max_mtime
 
 
-@st.cache_data(ttl=300, show_spinner="Loading Oracle's Elixir data…")
+@st.cache_data(ttl=300, show_spinner="Loading multi-year Oracle's Elixir data…")
 def load_raw_data(_mtime: float | None = None) -> pd.DataFrame:
-    """Read the full CSV, parse dates, sort chronologically."""
-    df = pd.read_csv(CSV_PATH, low_memory=False)
-    df["date"] = pd.to_datetime(df["date"], errors="coerce")
-    df.sort_values("date", inplace=True)
-    df.reset_index(drop=True, inplace=True)
-    return df
+    """Read the full CSVs, concatenate, parse dates, sort chronologically."""
+    dfs = []
+    for path in CSV_PATHS:
+        try:
+            df = pd.read_csv(path, low_memory=False)
+            dfs.append(df)
+        except Exception as e:
+            print(f"Warning: Could not load {path}: {e}")
+            
+    if not dfs:
+        raise FileNotFoundError("Could not find any of the required esports data CSVs.")
+        
+    combined_df = pd.concat(dfs, ignore_index=True)
+    combined_df["date"] = pd.to_datetime(combined_df["date"], errors="coerce")
+    combined_df.sort_values("date", inplace=True)
+    combined_df.reset_index(drop=True, inplace=True)
+    return combined_df
 
 
-def get_data() -> pd.DataFrame:
+def get_data(force_csv: bool = False) -> pd.DataFrame:
     """Convenience wrapper that passes mtime for auto-refresh."""
-    # Auto-sync from Google Drive if the CSV is stale (>24 h old)
+    # Read from pre-computed pickle if available and not forcing CSV rebuild
+    processed_path = os.path.join(ROOT, "Data", "processed", "raw_data.pkl")
+    if not force_csv and os.path.exists(processed_path):
+        return pd.read_pickle(processed_path)
+        
+    # Auto-sync from Google Drive if the 2026 CSV is stale (>24 h old)
     try:
         from src.data_pipeline.gdrive_sync import sync_if_stale
         sync_if_stale()
     except Exception:
-        pass  # Non-fatal — just use the existing file
+        pass  # Non-fatal — just use the existing files
     return load_raw_data(_mtime=_csv_mtime())
+
+
+def load_processed_elo() -> dict[str, float]:
+    """Load pre-computed Player ELO dictionary."""
+    import joblib
+    path = os.path.join(ROOT, "Data", "processed", "elo_dict.pkl")
+    if os.path.exists(path):
+        return joblib.load(path)
+    return {}
+
+def load_processed_features() -> pd.DataFrame:
+    """Load pre-computed rolling features."""
+    path = os.path.join(ROOT, "Data", "processed", "features_df.pkl")
+    if os.path.exists(path):
+        return pd.read_pickle(path)
+    return pd.DataFrame()
+    
+def load_processed_matchups() -> pd.DataFrame:
+    """Load pre-computed ML training df."""
+    path = os.path.join(ROOT, "Data", "processed", "matchups.pkl")
+    if os.path.exists(path):
+        return pd.read_pickle(path)
+    return pd.DataFrame()
 
 
 # ---------------------------------------------------------------------------

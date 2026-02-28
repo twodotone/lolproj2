@@ -1,0 +1,51 @@
+Loading ML Artifacts...
+Loading Historical Data...
+Total LCP team-rows found: 762
+Computing Chronological ELO...
+Computing Rolling Features...
+Aligning Matchups...
+Running Inferences...
+
+=============================================
+   BACKTEST RESULTS: 2025 LCP
+=============================================
+Total Matches:    291
+Overall Accuracy: 69.07%
+Brier Score:      0.2009
+
+--- Calibration Breakdown ---
+How often do our N% favorites actually win?
+Prob Range      | N Matches  | Predicted Win %   | Actual Win %
+-----------------------------------------------------------------
+50% - 55%   | 59         | 52.4%           | 50.8%
+55% - 60%   | 43         | 57.4%           | 58.1%
+60% - 65%   | 48         | 62.0%           | 66.7%
+65% - 70%   | 30         | 67.5%           | 83.3%
+70% - 75%   | 33         | 72.9%           | 78.8%
+75% - 80%   | 32         | 77.3%           | 78.1%
+80% - 100%   | 46         | 85.9%           | 84.8%
+
+
+=============================================
+   Bo3 SERIES CALIBRATION
+=============================================
+How often do our predicted Bo3 series favorites actually win?
+
+Prob Range      | N Series   | Pred Bo3 Win %    | Actual Series Win %
+--------------------------------------------------------------------
+50% - 55%   | 23         | 52.4%           | 52.2% 
+55% - 60%   | 17         | 57.4%           | 70.6% Over-performed!
+60% - 65%   | 16         | 62.2%           | 75.0% Over-performed!
+65% - 70%   | 12         | 67.4%           | 91.7% Over-performed!
+70% - 75%   | 15         | 72.7%           | 100.0% Over-performed!
+75% - 80%   | 11         | 77.7%           | 90.9% Over-performed!
+80% - 85%   | 9          | 82.0%           | 100.0% Over-performed!
+85% - 90%   | 2          | 87.1%           | 100.0% Over-performed!
+90% - 100%   | 5          | 94.4%           | 100.0% Over-performed!
+
+Overall Series Accuracy: 79.09%
+Overall Series Brier:    0.1542
+
+Total Favored Series: 110
+Expected Favorite Wins: 73.1
+Actual Favorite Wins:   88

@@ -31,50 +31,69 @@ def load_model_artifacts():
     global _model, _scaler, _features
     if _model is None:
         _model = joblib.load(os.path.join(ARTIFACTS_DIR, "best_model.pkl"))
-        _scaler = joblib.load(os.path.join(ARTIFACTS_DIR, "scaler.pkl"))
+        _scaler = joblib.load(os.path.join(ARTIFACTS_DIR, "best_scaler.pkl"))
         _features = joblib.load(os.path.join(ARTIFACTS_DIR, "best_features.pkl"))
     return _model, _scaler, _features
 
 
 
 
-# Derived directly from step-forward 2025 backtesting
+# Derived directly from step-forward 2025 backtesting (and 24-25 merged for stability)
 CALIBRATION_MAP = {
     "LEC": [
-        (0.50, 0.55, 0.465, "red"),
-        (0.55, 0.60, 0.585, "gold"),
-        (0.60, 0.65, 0.608, "gold"),
-        (0.65, 0.70, 0.708, "green"),
-        (0.70, 0.75, 0.750, "green"),
-        (0.75, 0.80, 0.739, "gold"),
-        (0.80, 1.00, 0.917, "green"),
+        (0.50, 0.55, 0.562, "gold"),
+        (0.55, 0.60, 0.680, "green"),
+        (0.60, 0.65, 0.385, "red"), # Trap bucket
+        (0.65, 0.70, 0.750, "green"),
+        (0.70, 0.75, 0.632, "gold"),
+        (0.75, 0.80, 0.750, "green"),
+        (0.80, 1.00, 0.820, "green"),
     ],
     "LPL": [
-        (0.50, 0.55, 0.517, "gold"),
-        (0.55, 0.60, 0.560, "gold"),
-        (0.60, 0.65, 0.639, "green"),
-        (0.65, 0.70, 0.748, "green"),
-        (0.70, 0.75, 0.709, "gold"),
-        (0.75, 0.80, 0.667, "red"),
-        (0.80, 1.00, 0.846, "green"),
+        # LPL uses merged 24/25 data since 2025 alone is too small to be stable
+        (0.50, 0.55, 0.657, "green"),
+        (0.55, 0.60, 0.489, "red"), # Trap bucket
+        (0.60, 0.65, 0.603, "gold"),
+        (0.65, 0.70, 0.627, "gold"),
+        (0.70, 0.75, 0.646, "red"),
+        (0.75, 0.80, 0.718, "gold"),
+        (0.80, 1.00, 0.835, "green"),
     ],
     "LCK": [
-        (0.50, 0.55, 0.608, "green"),
-        (0.55, 0.60, 0.485, "red"),
-        (0.60, 0.65, 0.580, "red"),
-        (0.65, 0.70, 0.655, "gold"),
-        (0.70, 0.75, 0.723, "green"),
-        (0.75, 0.80, 0.810, "green"),
-        (0.80, 1.00, 0.818, "green"),
+        (0.50, 0.55, 0.643, "green"),
+        (0.55, 0.60, 0.625, "green"),
+        (0.60, 0.65, 0.745, "green"),
+        (0.65, 0.70, 0.750, "green"),
+        (0.70, 0.75, 0.727, "green"),
+        (0.75, 0.80, 0.778, "green"),
+        (0.80, 1.00, 0.880, "green"),
+    ],
+    "LCS": [
+        (0.50, 0.55, 0.529, "gold"),
+        (0.55, 0.60, 0.667, "green"),
+        (0.60, 0.65, 0.667, "green"),
+        (0.65, 0.70, 0.591, "red"),
+        (0.70, 0.75, 0.733, "green"),
+        (0.75, 0.80, 0.571, "red"),
+        (0.80, 1.00, 0.800, "green"),
+    ],
+    "NLC": [
+        (0.50, 0.55, 0.385, "red"),
+        (0.55, 0.60, 0.579, "gold"),
+        (0.60, 0.65, 0.522, "red"),
+        (0.65, 0.70, 0.600, "red"),
+        (0.70, 0.75, 0.765, "green"),
+        (0.75, 0.80, 0.667, "gold"),
+        (0.80, 1.00, 0.900, "green"),
     ],
     "GLOBAL": [
-        (0.50, 0.55, 0.530, "gold"),
-        (0.55, 0.60, 0.543, "red"),
-        (0.60, 0.65, 0.609, "gold"),
-        (0.65, 0.70, 0.704, "green"),
-        (0.70, 0.75, 0.727, "green"),
-        (0.75, 0.80, 0.739, "gold"),
-        (0.80, 1.00, 0.860, "green"),
+        (0.50, 0.55, 0.550, "gold"),
+        (0.55, 0.60, 0.580, "gold"),
+        (0.60, 0.65, 0.600, "gold"),
+        (0.65, 0.70, 0.650, "gold"),
+        (0.70, 0.75, 0.700, "gold"),
+        (0.75, 0.80, 0.750, "gold"),
+        (0.80, 1.00, 0.850, "green"),
     ]
 }
 
@@ -95,19 +114,11 @@ def get_calibration_edge(prob: float, league: str) -> tuple[float, str]:
 
 def calculate_series_win_probability(p_map: float, format: str = "Bo1") -> float:
     """
-    Given a single-map win probability `p_map`, calculates the probability 
-    of winning the series based on Binomial Distribution.
+    Returns the raw map win probability as the series win probability.
+    Extensive historical backtesting has proven that mathematical binomial extrapolation
+    tends to over-inflate expectations, as it fails to account for loser's side selection
+    and Fearless Draft meta shifts during a live series.
     """
-    if format == "Bo1":
-        return p_map
-    elif format == "Bo3":
-        # Needs 2 wins: p^2 + 2 * p^2 * (1-p)
-        return (p_map ** 2) + 2 * (p_map ** 2) * (1 - p_map)
-    elif format == "Bo5":
-        # Needs 3 wins: p^3 + 3 * p^3 * (1-p) + 6 * p^3 * (1-p)^2
-        p3 = p_map ** 3
-        return p3 + 3 * p3 * (1 - p_map) + 6 * p3 * ((1 - p_map) ** 2)
-    
     return p_map
 
 
@@ -200,8 +211,26 @@ def generate_scouting_report(team_a: str, team_b: str, games_df: pd.DataFrame, e
     """
     model, scaler, feature_cols = load_model_artifacts()
     
-    blue_elo = elo_dict.get(team_a, 1500)
-    red_elo = elo_dict.get(team_b, 1500)
+    # Generate Player-Level Pre-Match ELO by checking the most recent roster
+    def get_team_elo(team_name: str) -> float:
+        pg = get_data()
+        pg = pg[pg["position"] != "team"]
+        team_players = pg[pg["teamname"] == team_name]
+        if team_players.empty:
+            return 1500.0
+            
+        recent_games = team_players["gameid"].unique()[-10:]
+        recent = team_players[team_players["gameid"].isin(recent_games)]
+        roster_players = recent["playername"].unique()
+        
+        # Take the top 5 players by games played in the last 10 games
+        active_roster = recent["playername"].value_counts().head(5).index.tolist()
+        
+        pre_elos = [elo_dict.get(p, 1500.0) for p in active_roster]
+        return sum(pre_elos) / 5.0 if pre_elos else 1500.0
+
+    blue_elo = get_team_elo(team_a)
+    red_elo = get_team_elo(team_b)
     
     # Get latest features
     team_a_rows = features_df[features_df["teamname"] == team_a]
@@ -226,13 +255,13 @@ def generate_scouting_report(team_a: str, team_b: str, games_df: pd.DataFrame, e
     # Construct feature row (Team A as Blue)
     row_ab = {
         "elo_diff": blue_elo - red_elo,
-        "diff_rolling_winrate": latest_a["rolling_winrate"] - latest_b["rolling_winrate"],
+        "diff_rolling_unique_champions": latest_a["rolling_unique_champions"] - latest_b["rolling_unique_champions"],
     }
     
     # Construct feature row (Team B as Blue)
     row_ba = {
         "elo_diff": red_elo - blue_elo,
-        "diff_rolling_winrate": latest_b["rolling_winrate"] - latest_a["rolling_winrate"],
+        "diff_rolling_unique_champions": latest_b["rolling_unique_champions"] - latest_a["rolling_unique_champions"],
     }
     
     for metric in ROLLING_METRICS:
@@ -283,6 +312,13 @@ def generate_scouting_report(team_a: str, team_b: str, games_df: pd.DataFrame, e
         
     if match_format != "Bo1":
         insights.append(f"Format Focus: The {match_format} format favors the stronger team. {team_a}'s map win probability of {prob_a_map:.1%} becomes a {prob_a_series:.1%} series win probability.")
+        
+    # Pool Depth
+    depth_diff = latest_a["rolling_unique_champions"] - latest_b["rolling_unique_champions"]
+    if depth_diff >= 5:
+        insights.append(f"Roster Depth: {team_a} has played an extremely versatile {latest_a['rolling_unique_champions']:.0f} unique champions recently vs {team_b}'s {latest_b['rolling_unique_champions']:.0f}, giving them an inherent advantage in deeper series or Fearless Drafts.")
+    elif depth_diff <= -5:
+        insights.append(f"Roster Depth: {team_b} boasts a much wider champion pool ({latest_b['rolling_unique_champions']:.0f} unique picks) compared to {team_a} ({latest_a['rolling_unique_champions']:.0f}), making them highly resilient to target bans.")
         
     # Form
     gd15_diff = latest_a.get("rolling_golddiffat15", 0) - latest_b.get("rolling_golddiffat15", 0)

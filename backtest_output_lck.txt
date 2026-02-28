@@ -1,6 +1,6 @@
 Loading ML Artifacts...
-Loading 2025 Historical Data...
-Total LCK team-rows found: 1110
+Loading Historical Data...
+Total LCK team-rows found: 2312
 Computing Chronological ELO...
 Computing Rolling Features...
 Aligning Matchups...
@@ -9,18 +9,43 @@ Running Inferences...
 =============================================
    BACKTEST RESULTS: 2025 LCK
 =============================================
-Total Matches:    555
-Overall Accuracy: 63.96%
-Brier Score:      0.2215
+Total Matches:    1156
+Overall Accuracy: 67.91%
+Brier Score:      0.2058
 
 --- Calibration Breakdown ---
 How often do our N% favorites actually win?
 Prob Range      | N Matches  | Predicted Win %   | Actual Win %
 -----------------------------------------------------------------
-50% - 55%   | 143        | 52.7%           | 60.8%
-55% - 60%   | 103        | 57.4%           | 48.5%
-60% - 65%   | 81         | 62.3%           | 58.0%
-65% - 70%   | 55         | 67.6%           | 65.5%
-70% - 75%   | 65         | 72.3%           | 72.3%
-75% - 80%   | 42         | 77.8%           | 81.0%
-80% - 100%   | 66         | 84.6%           | 81.8%
+50% - 55%   | 159        | 52.4%           | 49.1%
+55% - 60%   | 194        | 57.6%           | 61.9%
+60% - 65%   | 164        | 62.5%           | 63.4%
+65% - 70%   | 130        | 67.6%           | 60.8%
+70% - 75%   | 93         | 72.2%           | 66.7%
+75% - 80%   | 118        | 77.4%           | 79.7%
+80% - 100%   | 298        | 87.8%           | 83.2%
+
+
+=============================================
+   Bo3 SERIES CALIBRATION
+=============================================
+How often do our predicted Bo3 series favorites actually win?
+
+Prob Range      | N Series   | Pred Bo3 Win %    | Actual Series Win %
+--------------------------------------------------------------------
+50% - 55%   | 42         | 52.6%           | 64.3% Over-performed!
+55% - 60%   | 40         | 57.9%           | 62.5% Over-performed!
+60% - 65%   | 51         | 63.0%           | 74.5% Over-performed!
+65% - 70%   | 40         | 67.5%           | 75.0% Over-performed!
+70% - 75%   | 33         | 71.9%           | 72.7% Over-performed!
+75% - 80%   | 36         | 78.1%           | 77.8% 
+80% - 85%   | 31         | 82.2%           | 80.6% 
+85% - 90%   | 45         | 87.6%           | 88.9% Over-performed!
+90% - 100%   | 125        | 95.5%           | 92.0% 
+
+Overall Series Accuracy: 79.46%
+Overall Series Brier:    0.1562
+
+Total Favored Series: 443
+Expected Favorite Wins: 340.5
+Actual Favorite Wins:   352

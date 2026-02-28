@@ -75,6 +75,7 @@ def build_rolling_features(games_df: pd.DataFrame, elo_df: pd.DataFrame = None, 
             
     # Also track rolling win rate (form)
     rolling_cols["rolling_winrate"] = pd.Series(index=df.index, dtype=float)
+    rolling_cols["rolling_unique_champions"] = pd.Series(index=df.index, dtype=float)
     
     df = pd.concat([df, pd.DataFrame(rolling_cols)], axis=1)
     
@@ -97,6 +98,20 @@ def build_rolling_features(games_df: pd.DataFrame, elo_df: pd.DataFrame = None, 
         if "result" in group.columns:
             roll_wr = group["result"].shift(1).ewm(span=window, min_periods=1).mean()
             df.update(pd.DataFrame({"rolling_winrate": roll_wr}))
+            
+        # Calculate Champion Pool Depth over the shifted window
+        pick_cols = [f"pick{i}" for i in range(1, 6)]
+        if all(c in group.columns for c in pick_cols):
+            champs_series = group[pick_cols].apply(lambda r: set(c for c in r if isinstance(c, str)), axis=1).values
+            unique_counts = []
+            for i in range(len(champs_series)):
+                start = max(0, i - window)
+                s = set()
+                # Use only previous games (0 to i-1)
+                for c_set in champs_series[start:i]:
+                    s.update(c_set)
+                unique_counts.append(len(s))
+            df.update(pd.DataFrame({"rolling_unique_champions": pd.Series(unique_counts, index=group.index)}))
             
     # Fill NA for the very first game a team plays (no history)
     for col in rolling_cols.keys():
@@ -160,6 +175,7 @@ def build_matchup_dataset(features_df: pd.DataFrame, elo_df: pd.DataFrame) -> pd
             
     # Form difference
     matchups["diff_rolling_winrate"] = blue.loc[common, "rolling_winrate"] - red.loc[common, "rolling_winrate"]
+    matchups["diff_rolling_unique_champions"] = blue.loc[common, "rolling_unique_champions"] - red.loc[common, "rolling_unique_champions"]
     
     # Closing factor: Conversion Ratio (Win Rate / max(0.1, Early Gold Lead in thousands))
     # This prevents teams with massive early game stats + terrible win rate from being favored

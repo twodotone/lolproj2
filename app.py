@@ -3,23 +3,32 @@ import pandas as pd
 import datetime
 import plotly.graph_objects as go
 
-from src.data_pipeline.data_loader import get_data, get_all_teams
+from src.data_pipeline.data_loader import get_data, get_all_teams, load_processed_elo, load_processed_features
 from src.features.elo import compute_all_elo
 from src.features.stats import build_rolling_features
 from src.inference.matchup_analysis import generate_scouting_report, generate_trading_advice
 from src.data_pipeline.schedule_fetcher import get_available_leagues, get_upcoming_matches, normalize_team_name
+from src.data_pipeline.polymarket_api import get_polymarket_odds_for_matchup
 
 st.set_page_config(page_title="LOL3 Engine", layout="wide", page_icon="⚔️")
 
 st.title("⚔️ LOL3 Engine Dashboard")
 st.markdown("Rigorous ML-based predictions for LoL Esports. Powered by Logistic Regression.")
 
-@st.cache_data(ttl=900)
+@st.cache_data(ttl=3600)  # Extended TTL since data is pre-computed offline
 def init_data():
     df = get_data()
     team_df = df[df["position"] == "team"].copy()
-    elo_dict, elo_history = compute_all_elo(team_df, by_league=True)
-    features_df = build_rolling_features(team_df, window=10)
+    
+    elo_dict = load_processed_elo()
+    features_df = load_processed_features()
+    
+    # Fallback to live computation if offline pipeline hasn't run yet
+    if not elo_dict or features_df.empty:
+        st.warning("Offline data not found. Computing live (this will take a while). Run `python -m src.data_pipeline.offline_pipeline` for faster loads.")
+        elo_dict, elo_history = compute_all_elo(df, by_league=True)
+        features_df = build_rolling_features(team_df, elo_df=elo_history, window=10)
+        
     return df, team_df, elo_dict, features_df
 
 with st.spinner("Initializing LOL3 Data Pipeline..."):
@@ -36,6 +45,7 @@ if active_tab == tabs[0]:
     
     st.header(f"Upcoming {league} Matches")
     schedule = get_upcoming_matches(league)
+    all_teams = get_all_teams()
     
     if schedule.empty:
         st.info("No upcoming matches found.")
@@ -45,8 +55,8 @@ if active_tab == tabs[0]:
             team_b_api = row["team_b"]
             
             # The API doesn't perfectly match OE, but for the calendar we try
-            team_a = normalize_team_name(team_a_api)
-            team_b = normalize_team_name(team_b_api)
+            team_a = normalize_team_name(team_a_api, oe_teams=all_teams)
+            team_b = normalize_team_name(team_b_api, oe_teams=all_teams)
             
             report = generate_scouting_report(team_a, team_b, team_df, elo_dict, features_df, league=league)
             
@@ -56,8 +66,10 @@ if active_tab == tabs[0]:
             exp_wr = report.get("expected_wr", max(prob_a, prob_b))
             edge_color = report.get("edge_color", "gray")
             
+            pm_data = get_polymarket_odds_for_matchup(team_a, team_b)
+            
             with st.container():
-                col1, col2, col3 = st.columns([2, 6, 3])
+                col1, col2, col3 = st.columns([2, 5, 4])
                 
                 with col1:
                     st.markdown(f"**{row['date'].strftime('%b %d, %H:%M')}**")
@@ -84,6 +96,25 @@ if active_tab == tabs[0]:
                     st.markdown(f"**Expected Real-World WR:** {exp_wr:.1%} ({fav})")
                     st.markdown(f"**Calibration Profile:** {color_map.get(edge_color, edge_color)}")
                     
+                    if pm_data:
+                        st.markdown("---")
+                        st.markdown("### 📈 Live Polymarket Odds")
+                        st.markdown(f"**{team_a}:** {pm_data['team_a_prob']:.1%} | **{team_b}:** {pm_data['team_b_prob']:.1%}")
+                        st.markdown(f"[Trade on Polymarket (${pm_data['volume']:,.0f} Vol)]({pm_data['url']})")
+                        
+                        exp_a = exp_wr if fav == team_a else 1.0 - exp_wr
+                        exp_b = exp_wr if fav == team_b else 1.0 - exp_wr
+                        advice = generate_trading_advice(exp_a, exp_b, pm_data['team_a_prob'], pm_data['team_b_prob'])
+                        for a in advice:
+                            if "🟢" in a:
+                                st.success(a)
+                            elif "🔴" in a:
+                                st.error(a)
+                            elif "💡" in a:
+                                st.info(a)
+                            else:
+                                st.warning(a)
+                                
                 st.divider()
 
 elif active_tab == tabs[1]:
@@ -123,9 +154,6 @@ elif active_tab == tabs[1]:
                 st.markdown(f"<h2 style='text-align: center;'>{custom_format} Series Victory</h2>", unsafe_allow_html=True)
                 st.markdown(f"<h3 style='text-align: center;'>{custom_team_a} ({prob_a_series:.1%}) vs {custom_team_b} ({prob_b_series:.1%})</h3>", unsafe_allow_html=True)
                 st.progress(prob_a_series)
-                
-                # Show the map 1 probability as sub-context
-                st.markdown(f"<p style='text-align: center; color: gray;'>Single Map Probability: {custom_team_a} {prob_a_map:.1%} | {custom_team_b} {prob_b_map:.1%}</p>", unsafe_allow_html=True)
             
             color_map = {
                 "green": "🟢 **Good Edge**",
@@ -170,19 +198,36 @@ elif active_tab == tabs[2]:
     # Filter teams to the selected league
     league_teams = team_df[team_df["league"] == rank_league]["teamname"].dropna().unique()
     
+    # Helper to calculate Team's Player-Level ELO
+    def get_team_elo(team_name: str) -> float:
+        pg = get_data()
+        pg = pg[pg["position"] != "team"]
+        team_players = pg[pg["teamname"] == team_name]
+        if team_players.empty:
+            return 1500.0
+            
+        recent_games = team_players["gameid"].unique()[-10:]
+        recent = team_players[team_players["gameid"].isin(recent_games)]
+        
+        # Take the top 5 players by games played in the last 10 games
+        active_roster = recent["playername"].value_counts().head(5).index.tolist()
+        
+        pre_elos = [elo_dict.get(p, 1500.0) for p in active_roster]
+        return sum(pre_elos) / 5.0 if pre_elos else 1500.0
+    
     # Build standings
     standings_data = []
     for t in league_teams:
-        if t in elo_dict:
-            # Get latest stats for context
-            t_rows = features_df[features_df["teamname"] == t]
-            recent_wr = t_rows.iloc[-1]["rolling_winrate"] if not t_rows.empty else 0.0
-            
-            standings_data.append({
-                "Team": t,
-                "Global ELO": round(elo_dict[t], 1),
-                "Recent Win Rate": f"{recent_wr:.1%}"
-            })
+        team_avg_elo = get_team_elo(t)
+        # Get latest stats for context
+        t_rows = features_df[features_df["teamname"] == t]
+        recent_wr = t_rows.iloc[-1]["rolling_winrate"] if not t_rows.empty else 0.0
+        
+        standings_data.append({
+            "Team": t,
+            "Global ELO": round(team_avg_elo, 1),
+            "Recent Win Rate": f"{recent_wr:.1%}"
+        })
             
     if standings_data:
         standings_df = pd.DataFrame(standings_data).sort_values(by="Global ELO", ascending=False).reset_index(drop=True)

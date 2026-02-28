@@ -1,0 +1,11 @@
+date,team_a,team_a_wins,team_b,team_b_wins,state,match_id
+2026-02-17 15:45:00+00:00,Team Heretics,0,G2 Esports,2,completed,115548539108415309
+2026-02-17 17:30:00+00:00,Karmine Corp,2,GIANTX,0,completed,115548539108415305
+2026-02-20 15:45:00+00:00,Movistar KOI,2,Natus Vincere,0,completed,115548539108415325
+2026-02-20 17:30:00+00:00,G2 Esports,2,Karmine Corp,0,completed,115548539108415321
+2026-02-21 15:45:00+00:00,GIANTX,2,Team Heretics,1,completed,115548539108415329
+2026-02-21 17:30:00+00:00,Team Vitality,2,Fnatic,0,completed,115548539108480869
+2026-02-22 15:45:00+00:00,Natus Vincere,1,GIANTX,2,completed,115548539108480879
+2026-02-22 17:30:00+00:00,Team Vitality,1,Karmine Corp,2,completed,115548539108480883
+2026-02-23 15:45:00+00:00,G2 Esports,3,Movistar KOI,0,completed,115548539108480873
+2026-02-27 16:00:00+00:00,GIANTX,0,Karmine Corp,3,completed,115548539108480887

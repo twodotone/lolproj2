@@ -1,0 +1,51 @@
+Loading ML Artifacts...
+Loading Historical Data...
+Total NLC team-rows found: 998
+Computing Chronological ELO...
+Computing Rolling Features...
+Aligning Matchups...
+Running Inferences...
+
+=============================================
+   BACKTEST RESULTS: 2025 NLC
+=============================================
+Total Matches:    249
+Overall Accuracy: 68.27%
+Brier Score:      0.1972
+
+--- Calibration Breakdown ---
+How often do our N% favorites actually win?
+Prob Range      | N Matches  | Predicted Win %   | Actual Win %
+-----------------------------------------------------------------
+50% - 55%   | 42         | 52.6%           | 50.0%
+55% - 60%   | 48         | 57.7%           | 54.2%
+60% - 65%   | 50         | 62.1%           | 62.0%
+65% - 70%   | 36         | 67.1%           | 77.8%
+70% - 75%   | 30         | 72.4%           | 76.7%
+75% - 80%   | 10         | 77.2%           | 90.0%
+80% - 100%   | 33         | 87.1%           | 93.9%
+
+
+=============================================
+   Bo3 SERIES CALIBRATION
+=============================================
+How often do our predicted Bo3 series favorites actually win?
+
+Prob Range      | N Series   | Pred Bo3 Win %    | Actual Series Win %
+--------------------------------------------------------------------
+50% - 55%   | 13         | 52.3%           | 38.5% 
+55% - 60%   | 19         | 57.5%           | 57.9% Over-performed!
+60% - 65%   | 23         | 62.6%           | 52.2% 
+65% - 70%   | 25         | 67.3%           | 60.0% 
+70% - 75%   | 17         | 72.7%           | 76.5% Over-performed!
+75% - 80%   | 9          | 78.3%           | 66.7% 
+80% - 85%   | 15         | 81.9%           | 86.7% Over-performed!
+85% - 90%   | 5          | 87.0%           | 80.0% 
+90% - 100%   | 15         | 95.5%           | 100.0% Over-performed!
+
+Overall Series Accuracy: 67.38%
+Overall Series Brier:    0.1971
+
+Total Favored Series: 141
+Expected Favorite Wins: 99.3
+Actual Favorite Wins:   94

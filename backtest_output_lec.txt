@@ -1,0 +1,51 @@
+Loading ML Artifacts...
+Loading Historical Data...
+Total LEC team-rows found: 1384
+Computing Chronological ELO...
+Computing Rolling Features...
+Aligning Matchups...
+Running Inferences...
+
+=============================================
+   BACKTEST RESULTS: 2025 LEC
+=============================================
+Total Matches:    306
+Overall Accuracy: 64.71%
+Brier Score:      0.2152
+
+--- Calibration Breakdown ---
+How often do our N% favorites actually win?
+Prob Range      | N Matches  | Predicted Win %   | Actual Win %
+-----------------------------------------------------------------
+50% - 55%   | 64         | 52.6%           | 51.6%
+55% - 60%   | 60         | 57.6%           | 53.3%
+60% - 65%   | 29         | 62.7%           | 69.0%
+65% - 70%   | 48         | 67.4%           | 62.5%
+70% - 75%   | 32         | 72.3%           | 68.8%
+75% - 80%   | 30         | 77.6%           | 86.7%
+80% - 100%   | 43         | 86.3%           | 81.4%
+
+
+=============================================
+   Bo3 SERIES CALIBRATION
+=============================================
+How often do our predicted Bo3 series favorites actually win?
+
+Prob Range      | N Series   | Pred Bo3 Win %    | Actual Series Win %
+--------------------------------------------------------------------
+50% - 55%   | 16         | 52.1%           | 56.2% Over-performed!
+55% - 60%   | 25         | 57.1%           | 68.0% Over-performed!
+60% - 65%   | 13         | 62.7%           | 38.5% 
+65% - 70%   | 8          | 68.4%           | 75.0% Over-performed!
+70% - 75%   | 19         | 73.0%           | 63.2% 
+75% - 80%   | 16         | 78.0%           | 75.0% 
+80% - 85%   | 12         | 82.8%           | 75.0% 
+85% - 90%   | 13         | 88.2%           | 92.3% Over-performed!
+90% - 100%   | 21         | 94.5%           | 85.7% 
+
+Overall Series Accuracy: 69.93%
+Overall Series Brier:    0.2000
+
+Total Favored Series: 143
+Expected Favorite Wins: 103.8
+Actual Favorite Wins:   100

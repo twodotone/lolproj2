@@ -1,0 +1,36 @@
+{
+  "scaler": [
+    "elo_diff",
+    "diff_rolling_golddiffat15",
+    "diff_rolling_kills",
+    "diff_rolling_deaths",
+    "diff_rolling_dragons",
+    "diff_rolling_barons",
+    "diff_rolling_towers",
+    "diff_rolling_firstblood",
+    "diff_rolling_firstdragon",
+    "diff_rolling_firsttower",
+    "diff_rolling_earned gpm",
+    "diff_rolling_team kpm",
+    "diff_rolling_winrate",
+    "diff_rolling_conversion_ratio",
+    "diff_rolling_unique_champions"
+  ],
+  "features": [
+    "elo_diff",
+    "diff_rolling_golddiffat15",
+    "diff_rolling_kills",
+    "diff_rolling_deaths",
+    "diff_rolling_dragons",
+    "diff_rolling_barons",
+    "diff_rolling_towers",
+    "diff_rolling_firstblood",
+    "diff_rolling_firstdragon",
+    "diff_rolling_firsttower",
+    "diff_rolling_earned gpm",
+    "diff_rolling_team kpm",
+    "diff_rolling_winrate",
+    "diff_rolling_conversion_ratio",
+    "diff_rolling_unique_champions"
+  ]
+}
